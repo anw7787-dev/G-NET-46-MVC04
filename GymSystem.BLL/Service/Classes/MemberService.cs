@@ -1,4 +1,5 @@
-﻿using GymSystem.BLL.Service.InterFaces;
+﻿using AutoMapper;
+using GymSystem.BLL.Service.InterFaces;
 using GymSystem.BLL.ViewModels.MemberViewModels;
 using GymSystem.DAL.Date.Models;
 using GymSystem.DAL.Repostories.Interfaces;
@@ -12,10 +13,12 @@ namespace GymSystem.BLL.Service.Classes
     public class MemberService : IMemeberService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IMapper _mapper;
 
-        public MemberService(IUnitOfWork unitOfWork)
+        public MemberService(IUnitOfWork unitOfWork, IMapper mapper)
         {
             _unitOfWork = unitOfWork;
+            _mapper = mapper;
         } 
 
         public async Task<bool> CreateMemberAsync(CreateMemberViewModel model, CancellationToken ct = default)
@@ -23,30 +26,7 @@ namespace GymSystem.BLL.Service.Classes
             var emailexist = await _unitOfWork.GetRepository<Member>().AnyAsync(x => x.Email == model.Email, ct);
             var phoneexist = await _unitOfWork.GetRepository<Member>().AnyAsync(x => x.Phone == model.Phone, ct);
             if (emailexist || phoneexist) return false;
-            var member = new Member()
-            {
-                Name = model.Name,
-                Email = model.Email,
-                Phone = model.Phone,
-                Gender = model.Gender,
-                DateOfBirth = model.DateOfBirth.ToDateTime(TimeOnly.MinValue),
-                Address = new Address()
-                {
-                    BuildingNumber = model.BuildingNumber,
-                    City = model.City,
-                    Street = model.Street
-                },
-                HealthRecord = new HealthRecord()
-                {
-                    Height = model.HealthRecordViewModel.Height,
-
-                    Weight = model.HealthRecordViewModel.Weight,
-                    Note = model.HealthRecordViewModel.Note,
-                    BloodType=model.HealthRecordViewModel.BloodType
-
-
-                }
-            };
+            var member = _mapper.Map<CreateMemberViewModel, Member>(model);
 
             _unitOfWork.GetRepository<Member>().AddAsync(member);
             var result = await _unitOfWork.SaveChangesAsync(ct)
@@ -72,15 +52,9 @@ namespace GymSystem.BLL.Service.Classes
             var members = await _unitOfWork.GetRepository<Member>().GetAllAsync();
             if (members == null || !members.Any()) return Enumerable.Empty<MemberViewModels>();
 
+            public async Task<HealthRecordViewModel?> GetHealthRecordDetails(int Memberid, CancellationToken ct = default)
             return members.Select(m => new MemberViewModels
-            {
-                Id = m.Id,
-                Name = m.Name,
-                Email = m.Email,
-                Phone = m.Phone,
-                Photo = m.Photo,
-                Gender = m.Gender.ToString()
-            }).ToList();
+            
         }
 
         public async Task<string?> GetHealthRecordDetails(int id, CancellationToken ct)
@@ -105,14 +79,8 @@ namespace GymSystem.BLL.Service.Classes
         {
             var member = await_unitOfWork.GetRepository<Member>().GetByIdAsync(Memberid, ct);
             if (member == null) return null;
-            var model = new MemberViewModels()
-            {
-                Name = member.Name,
-                Phone = member.Phone,
-                DateOfBirth = member.DateOfBirth.ToShortDateString(),
-                Gender = member.Gender.ToString(),
-                Address = $"{member.Address.Street} {member.Address.BuildingNumber} {member.Address.City}",
-            };
+            var model = _mapper.Map<Member, MemberViewModel>(member);
+                
             var activemembership = await _membershipRepository.FirstOrDefaultAsync(x => x.MemberId == Memberid && x.EndDate > DateTime.Now);
             if (activemembership is not null)
             {
@@ -129,18 +97,17 @@ namespace GymSystem.BLL.Service.Classes
             var record = await _healthrecordRepository.FirstOrDefaultAsync(x => x.MemberId == MemberId);
             if (record is null) return null;
             else
-                return new HealthRecordViewModel()
-                {
-                    Height = record.Height,
-                    Weight = record.Weight,
-                    BloodType = record.BloodType,
-                    Note = record.Note
-                };
+             return _mapper.Map<HealthRecord, HealthRecordViewModel>(record);
         }
 
         public Task<MemberToUpdateViewModel?> GetMemberToUpdate(int Memberid, CancellationToken ct = default)
         {
-            throw new NotImplementedException();
+            var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(Memberid, ct);
+            if (member is null)
+                return null;
+            else
+                return _mapper.Map<Member, MemberToUpdateViewModel>(member);
+
         }
 
         public Task<bool> UpdateMemberData(MemberToUpdateViewModel model, CancellationToken cancellationToken = default)
@@ -150,11 +117,7 @@ namespace GymSystem.BLL.Service.Classes
             var emailexist = await _unitOfWork.GetRepository < Member > ().AnyAsync(x => x.Email == model.Email && x.Id != id);
             var phoneexist = await _unitOfWork.GetRepository< Member().AnyAsync(x => x.Phone == model.Phone && x.Id != id);
             if (emailexist || phoneexist) return false;
-            member.Email = model.Email;
-            member.Phone = model.Phone;
-            member.Address.Street = model.Street;
-            member.Address.BulidingNumber = model.BuildingNumber;
-            member.Address.City = model.City;
+            _mapper.Map(model, member);
             member.UpdatedAt = DateTime.Now;
             _unitOfWork.GetRepository<Member>().DeleteAsync(member);
             var result = await _unitOfWork.SaveChangesAsync( )

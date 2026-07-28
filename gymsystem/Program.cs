@@ -1,3 +1,4 @@
+using GymSystem.BLL;
 using GymSystem.BLL.Service.Classes;
 using GymSystem.BLL.Service.InterFaces;
 using GymSystem.DAL.Date.DbContexts;
@@ -19,8 +20,12 @@ namespace gymsystem
             builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenreicRepository<>));
             builder.Services.AddScoped<IMemeberService,MemberService>();
             builder.Services.AddScoped<IUnitOfWork,UnitOfWork>();
+            builder.Services.AddAutoMapper(m => m.AddProfile(new MappingProfile()));
+            builder.Services.AddDbContext<GymDbContext>(options =>
+            builder.Services.AddDbContext<ISessionRepository, SessionRepository>(); 
+            builder.Services.AddDbContext<ISessionService, SessionService>();
 
-            builder.Services.AddDbContext<GymDbContext>(options => 
+
             {
                 options.UseSqlServer(builder.Configuration.GetConnectionString("GymDbConnection"));
             });
